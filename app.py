@@ -1,70 +1,59 @@
-
-import streamlit as st
+  import streamlit as st
 import pandas as pd
+import numpy as np
 import plotly.express as px
-import plotly.graph_objects as go
+from datetime import datetime
 
+# ================= PAGE CONFIG =================
 st.set_page_config(
     page_title="Dashboard Innovators",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# ---------- PROFESSIONAL THEME ----------
+# ================= PROFESSIONAL DESIGN =================
 st.markdown("""
 <style>
 .stApp {
-    background-color: #F4F7FC;
+    background-color: #F1F5F9;
 }
 [data-testid="stSidebar"] {
-    background-color: #101B3D;
+    background: linear-gradient(180deg, #0F172A, #1E3A8A);
 }
 [data-testid="stSidebar"] * {
     color: white !important;
 }
-.main-title {
-    font-size: 34px;
+.block-container {
+    padding-top: 2rem;
+}
+h1, h2, h3 {
+    color: #0F172A;
     font-weight: 800;
-    color: #14244A;
 }
-.subtitle {
-    color: #64748B;
-    font-size: 15px;
-}
-.kpi-card {
+div[data-testid="stMetric"] {
     background: white;
-    padding: 22px;
-    border-radius: 16px;
     border: 1px solid #E2E8F0;
-    box-shadow: 0px 4px 15px rgba(20,36,74,0.06);
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.04);
 }
-.kpi-label {
-    font-size: 14px;
-    color: #64748B;
-}
-.kpi-value {
-    font-size: 28px;
+div[data-testid="stMetricValue"] {
+    color: #1D4ED8;
     font-weight: 800;
-    color: #14244A;
-}
-.section-title {
-    font-size: 23px;
-    font-weight: 700;
-    color: #14244A;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------- SIDEBAR ----------
-st.sidebar.markdown("# 📊 Dashboard")
-st.sidebar.markdown("### Dashboard Innovators")
-st.sidebar.caption("Data Science Analytics")
-
+# ================= SIDEBAR =================
+st.sidebar.markdown("# 📊 DASHBOARD")
+st.sidebar.markdown("### INNOVATORS")
+st.sidebar.caption("DATA SCIENCE ANALYTICS")
 st.sidebar.divider()
 
 page = st.sidebar.radio(
-    "Navigation",
-    ["Overview", "Analytics", "Data Insights", "Reports"]
+    "NAVIGATION",
+    ["Executive Overview", "Analytics", "Data Insights", "Reports"]
 )
 
 uploaded_file = st.sidebar.file_uploader(
@@ -73,142 +62,121 @@ uploaded_file = st.sidebar.file_uploader(
 )
 
 st.sidebar.divider()
-st.sidebar.caption("Academic Project | AY 2026–2027")
+st.sidebar.caption("Academic Project | 2026–2027")
 
-# ---------- HEADER ----------
-st.markdown(
-    '<div class="main-title">Executive Analytics Overview</div>',
-    unsafe_allow_html=True
-)
+# ================= DEMO DATA =================
+np.random.seed(42)
 
-st.markdown(
-    '<div class="subtitle">Real-time dataset analytics, performance metrics, and category insights.</div>',
-    unsafe_allow_html=True
-)
+demo_df = pd.DataFrame({
+    "Category": np.random.choice(
+        ["Predictive Modeling", "NLP", "Computer Vision",
+         "Time-Series", "Anomaly Detection"], 300
+    ),
+    "Records": np.random.randint(1000, 7000, 300),
+    "Accuracy": np.random.uniform(90, 99, 300).round(2),
+    "Performance": np.random.uniform(75, 100, 300).round(2),
+    "Status": np.random.choice(["Verified", "Processing"], 300),
+    "Month": np.random.choice(
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 300
+    )
+})
 
-st.write("")
+# ================= LOAD DATA =================
+if uploaded_file:
+    try:
+        if uploaded_file.name.endswith(".csv"):
+            df = pd.read_csv(uploaded_file)
+        else:
+            df = pd.read_excel(uploaded_file)
+    except Exception as e:
+        st.error(f"Unable to read dataset: {e}")
+        st.stop()
+else:
+    df = demo_df.copy()
 
-if uploaded_file is None:
-    st.info("Upload a CSV or Excel dataset using the sidebar to begin.")
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.markdown("""
-    <div class="kpi-card">
-    <div class="kpi-label">Dashboard Features</div>
-    <div class="kpi-value">Interactive</div>
-    <p>Dynamic analytics and visualizations</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    c2.markdown("""
-    <div class="kpi-card">
-    <div class="kpi-label">Data Processing</div>
-    <div class="kpi-value">Automated</div>
-    <p>CSV and Excel dataset support</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    c3.markdown("""
-    <div class="kpi-card">
-    <div class="kpi-label">Reports</div>
-    <div class="kpi-value">Downloadable</div>
-    <p>Export analyzed data as CSV</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.stop()
-
-# ---------- READ DATA ----------
-try:
-    if uploaded_file.name.endswith(".csv"):
-        df = pd.read_csv(uploaded_file)
-    else:
-        df = pd.read_excel(uploaded_file)
-except Exception as e:
-    st.error(f"Could not read the dataset: {e}")
-    st.stop()
-
-# ---------- FILTERS ----------
-st.sidebar.markdown("### Dataset Filters")
-
-categorical_columns = df.select_dtypes(
+numeric_cols = df.select_dtypes(include="number").columns.tolist()
+categorical_cols = df.select_dtypes(
     include=["object", "category"]
 ).columns.tolist()
 
-filtered_df = df.copy()
-
-if categorical_columns:
-    filter_column = st.sidebar.selectbox(
-        "Filter by Category",
-        ["All"] + categorical_columns
-    )
-
-    if filter_column != "All":
-        values = df[filter_column].dropna().unique().tolist()
-
-        selected_values = st.sidebar.multiselect(
-            "Select Values",
-            values,
-            default=values
-        )
-
-        filtered_df = filtered_df[
-            filtered_df[filter_column].isin(selected_values)
-        ]
-
-numeric_columns = filtered_df.select_dtypes(
-    include="number"
-).columns.tolist()
-
-# ---------- KPI CARDS ----------
-total_records = len(filtered_df)
-total_columns = len(filtered_df.columns)
-missing_values = filtered_df.isnull().sum().sum()
-
-average_value = (
-    filtered_df[numeric_columns[0]].mean()
-    if numeric_columns else 0
+# ================= HEADER =================
+st.markdown("# 📊 Executive Analytics Overview")
+st.markdown(
+    "Real-time dataset analytics, category performance, "
+    "data quality, and intelligent insights."
 )
 
-k1, k2, k3, k4 = st.columns(4)
+if not uploaded_file:
+    st.info("Demo mode: Upload your CSV or Excel dataset using the sidebar.")
 
-k1.metric("📁 Total Records", f"{total_records:,}")
-k2.metric("📋 Total Columns", f"{total_columns:,}")
-k3.metric("⚠️ Missing Values", f"{missing_values:,}")
-k4.metric("📈 Average Value", f"{average_value:,.2f}")
+# ================= KPI CARDS =================
+total_records = len(df)
+total_columns = len(df.columns)
+missing_values = int(df.isnull().sum().sum())
+average_value = df[numeric_cols[0]].mean() if numeric_cols else 0
+
+c1, c2, c3, c4 = st.columns(4)
+
+c1.metric("📁 Total Records", f"{total_records:,}")
+c2.metric("📋 Total Columns", f"{total_columns:,}")
+c3.metric("⚠️ Missing Values", f"{missing_values:,}")
+c4.metric("📈 Average Value", f"{average_value:,.2f}")
 
 st.divider()
 
-# ---------- OVERVIEW ----------
-if page == "Overview":
+# ================= EXECUTIVE OVERVIEW =================
+if page == "Executive Overview":
 
-    st.markdown(
-        '<div class="section-title">📊 Analytics Overview</div>',
-        unsafe_allow_html=True
-    )
+    st.subheader("📈 Performance Overview")
 
-    chart1, chart2 = st.columns(2)
+    left, right = st.columns(2)
 
-    with chart1:
-        if categorical_columns:
-            category = categorical_columns[0]
+    with left:
+        if numeric_cols:
+            selected_metric = st.selectbox(
+                "Select numerical metric",
+                numeric_cols
+            )
+
+            fig = px.line(
+                df.reset_index(),
+                x="index",
+                y=selected_metric,
+                title="Performance Trend",
+                markers=True
+            )
+
+            fig.update_layout(
+                template="plotly_white",
+                height=400
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+    with right:
+        if categorical_cols:
+            selected_category = st.selectbox(
+                "Select category",
+                categorical_cols
+            )
 
             category_data = (
-                filtered_df[category]
+                df[selected_category]
                 .value_counts()
                 .reset_index()
             )
 
-            category_data.columns = [category, "Count"]
+            category_data.columns = [
+                selected_category, "Count"
+            ]
 
             fig = px.pie(
                 category_data,
-                names=category,
+                names=selected_category,
                 values="Count",
                 hole=0.55,
-                title="Category Share Distribution",
-                color_discrete_sequence=px.colors.qualitative.Bold
+                title="Category Share Distribution"
             )
 
             fig.update_layout(
@@ -217,150 +185,151 @@ if page == "Overview":
             )
 
             st.plotly_chart(fig, use_container_width=True)
-        else:
-            st.info("No categorical columns available.")
 
-    with chart2:
-        if numeric_columns:
-            num = numeric_columns[0]
+    st.subheader("📊 Category Throughput Comparison")
 
-            fig = px.histogram(
-                filtered_df,
-                x=num,
-                title=f"{num} Distribution",
-                color_discrete_sequence=["#6366F1"]
-            )
-
-            fig.update_layout(
-                template="plotly_white",
-                height=400
-            )
-
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            st.info("No numerical columns available.")
-
-    if len(numeric_columns) >= 2:
-        fig = px.scatter(
-            filtered_df,
-            x=numeric_columns[0],
-            y=numeric_columns[1],
-            title="Numeric Relationship Analysis",
-            color_discrete_sequence=["#4F46E5"]
+    if categorical_cols:
+        category_data = (
+            df[categorical_cols[0]]
+            .value_counts()
+            .reset_index()
         )
 
-        fig.update_layout(template="plotly_white")
+        category_data.columns = [
+            categorical_cols[0], "Count"
+        ]
+
+        fig = px.bar(
+            category_data,
+            x=categorical_cols[0],
+            y="Count",
+            color="Count",
+            text_auto=True,
+            title="Category Performance"
+        )
+
+        fig.update_layout(
+            template="plotly_white",
+            height=400
+        )
 
         st.plotly_chart(fig, use_container_width=True)
 
-# ---------- ANALYTICS ----------
+    st.subheader("📋 Dataset Records")
+    st.dataframe(df.head(15), use_container_width=True)
+
+# ================= ANALYTICS =================
 elif page == "Analytics":
 
-    st.header("📈 Advanced Analytics")
+    st.subheader("📈 Advanced Analytics")
 
-    if numeric_columns:
-        selected_num = st.selectbox(
-            "Select Numerical Column",
-            numeric_columns
+    if len(numeric_cols) >= 2:
+
+        x_col = st.selectbox("X Axis", numeric_cols)
+        y_col = st.selectbox("Y Axis", numeric_cols, index=1)
+
+        fig = px.scatter(
+            df,
+            x=x_col,
+            y=y_col,
+            color=categorical_cols[0] if categorical_cols else None,
+            title="Relationship Analysis",
+            template="plotly_white"
         )
-
-        fig = px.box(
-            filtered_df,
-            y=selected_num,
-            title=f"{selected_num} - Statistical Distribution",
-            color_discrete_sequence=["#6366F1"]
-        )
-
-        fig.update_layout(template="plotly_white")
 
         st.plotly_chart(fig, use_container_width=True)
 
-        fig2 = px.histogram(
-            filtered_df,
-            x=selected_num,
-            nbins=30,
-            title=f"{selected_num} Frequency Analysis",
-            color_discrete_sequence=["#0EA5E9"]
+        correlation = df[numeric_cols].corr()
+
+        fig = px.imshow(
+            correlation,
+            text_auto=".2f",
+            color_continuous_scale="Blues",
+            title="Correlation Matrix"
         )
 
-        fig2.update_layout(template="plotly_white")
+        st.plotly_chart(fig, use_container_width=True)
 
-        st.plotly_chart(fig2, use_container_width=True)
+    if numeric_cols:
+        selected_metric = st.selectbox(
+            "Distribution Metric",
+            numeric_cols,
+            key="distribution"
+        )
 
-    else:
-        st.warning("No numerical data found.")
+        fig = px.histogram(
+            df,
+            x=selected_metric,
+            nbins=30,
+            title="Statistical Distribution",
+            template="plotly_white"
+        )
 
-# ---------- DATA INSIGHTS ----------
+        st.plotly_chart(fig, use_container_width=True)
+
+# ================= DATA INSIGHTS =================
 elif page == "Data Insights":
 
-    st.header("🧠 Data Insights")
+    st.subheader("🧠 Data Quality & Insights")
 
-    st.subheader("Statistical Summary")
+    quality_df = pd.DataFrame({
+        "Column": df.columns,
+        "Data Type": df.dtypes.astype(str).values,
+        "Missing Values": df.isnull().sum().values,
+        "Unique Values": df.nunique().values
+    })
 
-    if numeric_columns:
+    st.dataframe(quality_df, use_container_width=True)
+
+    st.subheader("Automated Statistical Insights")
+
+    st.success(
+        f"Dataset contains {total_records:,} records "
+        f"and {total_columns} columns."
+    )
+
+    st.info(
+        f"Missing values detected: {missing_values:,}"
+    )
+
+    if numeric_cols:
+        for column in numeric_cols[:5]:
+            st.write(
+                f"**{column}** — Mean: "
+                f"{df[column].mean():,.2f} | "
+                f"Maximum: {df[column].max():,.2f} | "
+                f"Minimum: {df[column].min():,.2f}"
+            )
+
+# ================= REPORTS =================
+elif page == "Reports":
+
+    st.subheader("📄 Reports & Export")
+
+    if numeric_cols:
         st.dataframe(
-            filtered_df[numeric_columns].describe(),
+            df[numeric_cols].describe(),
             use_container_width=True
         )
 
-    st.subheader("Data Quality Report")
-
-    quality = pd.DataFrame({
-        "Column": filtered_df.columns,
-        "Missing Values": filtered_df.isnull().sum().values,
-        "Data Type": filtered_df.dtypes.astype(str).values,
-        "Unique Values": filtered_df.nunique().values
-    })
-
-    st.dataframe(
-        quality,
-        use_container_width=True
-    )
-
-    st.subheader("Key Findings")
-
-    st.write(f"• Total records analyzed: {len(filtered_df):,}")
-    st.write(f"• Total columns: {len(filtered_df.columns)}")
-    st.write(f"• Total missing values: {filtered_df.isnull().sum().sum():,}")
-
-    if numeric_columns:
-        top_column = numeric_columns[0]
-
-        st.write(
-            f"• Highest {top_column}: "
-            f"{filtered_df[top_column].max():,.2f}"
-        )
-
-        st.write(
-            f"• Lowest {top_column}: "
-            f"{filtered_df[top_column].min():,.2f}"
-        )
-
-# ---------- REPORTS ----------
-elif page == "Reports":
-
-    st.header("📄 Dataset Reports")
-
-    st.subheader("Dataset Preview")
-
-    st.dataframe(
-        filtered_df,
-        use_container_width=True
-    )
-
-    st.subheader("Export Report")
-
-    csv_data = filtered_df.to_csv(index=False).encode("utf-8")
+    csv_file = df.to_csv(index=False).encode("utf-8")
 
     st.download_button(
-        "⬇️ Download CSV Report",
-        data=csv_data,
+        label="⬇️ Download Dataset Report",
+        data=csv_file,
         file_name="Dashboard_Innovators_Report.csv",
         mime="text/csv"
     )
 
+    st.success("Report is ready for download.")
+
+# ================= FOOTER =================
 st.divider()
 
-st.caption(
-    "Dashboard Innovators | Data Science Dashboard Development | AY 2026–2027"
-)
+st.markdown("""
+<div style="text-align:center;color:#64748B;padding:15px">
+<b>Dashboard Innovators</b><br>
+Data Science Dashboard Development<br>
+Academic Year 2026–2027
+</div>
+""", unsafe_allow_html=True)
